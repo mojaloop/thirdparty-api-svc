@@ -5,6 +5,12 @@
     "typescript",
     "why-typescript: 7.0.2 still fails npm install with ERESOLVE because the ts lint parser 8.72 declares a peer range of typescript <6.1.0, and its Go-built tsgo binaries trip the Grype source scan; re-tested 2026-10-20",
     "@types/node",
-    "why-types-node: its major must match the Node runtime major in .nvmrc (26); a higher major only weakens type checking (tsc accepts newer-Node-only APIs that crash at runtime); bump together with the runtime"
+    "why-types-node: its major must match the Node runtime major in .nvmrc (26); a higher major only weakens type checking (tsc accepts newer-Node-only APIs that crash at runtime); bump together with the runtime",
+    "@mojaloop/central-services-shared",
+    "why-central-services-shared: hold the process-exit releases from mojaloop/project#4605 until this service adopts Util.startingProcess, tracked as step 4 of mojaloop/project#4604 (this service is not on that list yet). Stay on the latest 19.x: 20 and later leave the process exit to the application through Util.startingProcess, so this service's SIGTERM and crash shutdown would change, and 21 also refuses FSPIOP-Proxy headers unless the proxies option is set.",
+    "@mojaloop/central-services-stream",
+    "why-central-services-stream: hold the process-exit releases from mojaloop/project#4605 until this service adopts Util.startingProcess, tracked as step 4 of mojaloop/project#4604 (this service is not on that list yet). Stay on the latest 11.x: 12 drops its Kafka exit hooks, so a Kafka failure would no longer end the process.",
+    "@mojaloop/central-services-logger",
+    "why-central-services-logger: hold the process-exit releases from mojaloop/project#4605 until this service adopts Util.startingProcess, tracked as step 4 of mojaloop/project#4604 (this service is not on that list yet). Keep the installed copy (peer range unchanged) on the latest 11.x: 12 lets uncaught exceptions end the process."
   ]
 }
