@@ -26,106 +26,112 @@
  * Lewis Daly <lewisd@crosslaketech.com>
  --------------
  ******/
-import Config from '~/shared/config'
-import server from '~/server'
+import { ServiceConfig } from '~/shared/config'
+
+type StartStop = () => Promise<void>
+
+const mockStartingProcess = jest.fn()
+const mockStopCache = jest.fn()
+jest.mock('@mojaloop/central-services-shared', () => {
+  const actual = jest.requireActual('@mojaloop/central-services-shared')
+  return {
+    ...actual,
+    Util: {
+      ...actual.Util,
+      startingProcess: (...args: unknown[]) => mockStartingProcess(...args),
+      Endpoints: {
+        ...actual.Util.Endpoints,
+        stopCache: (...args: unknown[]) => mockStopCache(...args)
+      }
+    }
+  }
+})
 jest.mock('~/server')
 
-describe('cli', (): void => {
-  it('start all services', async (): Promise<void> => {
-    process.argv = ['jest', 'cli.ts', 'all']
+interface CliUnderTest {
+  cli: typeof import('~/cli')
+  Config: ServiceConfig
+  run: jest.Mock
+  mockServer: { stop: jest.Mock }
+}
+
+// cli.ts parses process.argv when it is imported, so load a fresh copy for every command
+async function loadCli(command: string): Promise<CliUnderTest> {
+  process.argv = ['node', 'cli.ts', command]
+  let loaded: CliUnderTest | undefined
+  await jest.isolateModulesAsync(async () => {
+    const server = (await import('~/server')).default
+    const mockServer = { stop: jest.fn().mockResolvedValue(undefined) }
+    const run = server.run as jest.Mock
+    run.mockResolvedValue(mockServer)
+    const Config = (await import('~/shared/config')).default as ServiceConfig
     const cli = await import('~/cli')
+    loaded = { cli, Config, run, mockServer }
+  })
+  return loaded as CliUnderTest
+}
 
-    expect(cli).toBeDefined()
-    // We use objectContaining because sometimes the
-    // command line injects other args we can't control
-    const expectedConfig = expect.objectContaining({
-      PACKAGE: Config.PACKAGE,
-      PORT: Config.PORT,
-      HOST: Config.HOST,
-      INSPECT: {
-        DEPTH: 4,
-        SHOW_HIDDEN: false,
-        COLOR: true
-      },
-      ENDPOINT_CACHE_CONFIG: {
-        expiresIn: 180000,
-        generateTimeout: 30000
-      },
-      ENDPOINT_SERVICE_URL: 'http://central-ledger.local:3001',
-      ERROR_HANDLING: {
-        includeCauseExtension: true,
-        truncateExtensions: true
-      },
-      INSTRUMENTATION: {
-        METRICS: {
-          DISABLED: false,
-          labels: {
-            eventId: '*'
-          },
-          config: {
-            timeout: 5000,
-            prefix: 'moja_3p_api',
-            defaultLabels: {
-              serviceName: 'thirdparty-api-svc'
-            }
-          }
-        }
-      },
-      MOCK_CALLBACK: {
-        transactionRequestId: 'abc-12345',
-        pispId: 'pisp'
-      }
-    })
-
-    expect(server.run).toHaveBeenCalledWith(expectedConfig)
+describe('cli', (): void => {
+  beforeEach((): void => {
+    mockStartingProcess.mockReset().mockResolvedValue(undefined)
+    mockStopCache.mockReset().mockResolvedValue(undefined)
   })
 
-  it('start the api only', async (): Promise<void> => {
-    process.argv = ['jest', 'cli.ts', 'api']
-    const cli = await import('~/cli')
+  it.each(['all', 'api'])('`%s` starts the api server through Util.startingProcess', async (command): Promise<void> => {
+    const { cli, Config, run } = await loadCli(command)
 
-    expect(cli).toBeDefined()
-    // We use objectContaining because sometimes the
-    // command line injects other args we can't control
-    const expectedConfig = expect.objectContaining({
-      PACKAGE: Config.PACKAGE,
-      PORT: Config.PORT,
-      HOST: Config.HOST,
-      INSPECT: {
-        DEPTH: 4,
-        SHOW_HIDDEN: false,
-        COLOR: true
-      },
-      ENDPOINT_CACHE_CONFIG: {
-        expiresIn: 180000,
-        generateTimeout: 30000
-      },
-      ENDPOINT_SERVICE_URL: 'http://central-ledger.local:3001',
-      ERROR_HANDLING: {
-        includeCauseExtension: true,
-        truncateExtensions: true
-      },
-      INSTRUMENTATION: {
-        METRICS: {
-          DISABLED: false,
-          labels: {
-            eventId: '*'
-          },
-          config: {
-            timeout: 5000,
-            prefix: 'moja_3p_api',
-            defaultLabels: {
-              serviceName: 'thirdparty-api-svc'
-            }
-          }
-        }
-      },
-      MOCK_CALLBACK: {
-        transactionRequestId: 'abc-12345',
-        pispId: 'pisp'
-      }
+    expect(mockStartingProcess).toHaveBeenCalledTimes(1)
+    expect(mockStartingProcess).toHaveBeenCalledWith(cli.startApiServer, cli.stopApiServer)
+    expect(run).not.toHaveBeenCalled()
+
+    const [startFn] = mockStartingProcess.mock.calls[0] as [StartStop, StartStop]
+    await startFn()
+
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({
+        PACKAGE: Config.PACKAGE,
+        PORT: Config.PORT,
+        HOST: Config.HOST,
+        ENDPOINT_CACHE_CONFIG: {
+          expiresIn: 180000,
+          generateTimeout: 30000
+        },
+        ENDPOINT_SERVICE_URL: 'http://central-ledger.local:3001'
+      })
+    )
+  })
+
+  it('stopApiServer stops the server, then the endpoint cache, and is safe to call again', async (): Promise<void> => {
+    const { cli, mockServer } = await loadCli('all')
+    const order: string[] = []
+    mockServer.stop.mockImplementation(async () => {
+      order.push('server')
+    })
+    mockStopCache.mockImplementation(async () => {
+      order.push('cache')
     })
 
-    expect(server.run).toHaveBeenCalledWith(expectedConfig)
+    await cli.startApiServer()
+    await cli.stopApiServer()
+
+    expect(mockServer.stop).toHaveBeenCalledTimes(1)
+    expect(mockServer.stop).toHaveBeenCalledWith({ timeout: cli.SERVER_STOP_TIMEOUT_MS })
+    expect(order).toEqual(['server', 'cache'])
+
+    await cli.stopApiServer()
+
+    expect(mockServer.stop).toHaveBeenCalledTimes(1)
+    expect(mockStopCache).toHaveBeenCalledTimes(2)
+  })
+
+  it('stopApiServer after a failed start only stops the endpoint cache', async (): Promise<void> => {
+    const { cli, run, mockServer } = await loadCli('all')
+    run.mockRejectedValueOnce(new Error('listen EADDRINUSE'))
+
+    await expect(cli.startApiServer()).rejects.toThrow('listen EADDRINUSE')
+    await cli.stopApiServer()
+
+    expect(mockServer.stop).not.toHaveBeenCalled()
+    expect(mockStopCache).toHaveBeenCalledTimes(1)
   })
 })

@@ -31,22 +31,35 @@
 
 import 'module-alias/register'
 
+import { Server } from '@hapi/hapi'
+import { Util } from '@mojaloop/central-services-shared'
 import Config from './shared/config'
 import ServiceServer from './server'
 import { Command } from 'commander'
-import logger from '@mojaloop/central-services-logger'
+
+// how long Hapi waits for in-flight requests before it closes their connections
+export const SERVER_STOP_TIMEOUT_MS = 5000
+
+let apiServer: Server | undefined
 
 // setup & start @hapi server
-const startApiServer = async () => ServiceServer.run(Config)
-
-async function startServices(...services: Array<Promise<any>>) {
-  try {
-    await Promise.all(services)
-  } catch (error) {
-    logger.error(error)
-    process.exit(1)
-  }
+export async function startApiServer(): Promise<void> {
+  apiServer = await ServiceServer.run(Config)
 }
+
+// stop what startApiServer opened, in reverse order; safe to call more than once
+export async function stopApiServer(): Promise<void> {
+  const server = apiServer
+  apiServer = undefined
+  if (server) {
+    await server.stop({ timeout: SERVER_STOP_TIMEOUT_MS })
+  }
+  await Util.Endpoints.stopCache()
+}
+
+// Util.startingProcess owns the process exit: SIGINT/SIGTERM, uncaught errors and a failed start
+// all run stopApiServer and exit once the logger has flushed
+const startServices = () => Util.startingProcess(startApiServer, stopApiServer)
 
 // handle script parameters
 const program = new Command(Config.PACKAGE.name)
@@ -62,14 +75,8 @@ Config.PORT = options.port
 Config.HOST = options.host
 
 // Start the API Server only
-program
-  .command('api')
-  .description('start the api server only')
-  .action(() => startServices(startApiServer()))
+program.command('api').description('start the api server only').action(startServices)
 
-program
-  .command('all')
-  .description('start all services')
-  .action(() => startServices(startApiServer()))
+program.command('all').description('start all services').action(startServices)
 
 program.parse(process.argv)
