@@ -5,8 +5,6 @@
     "typescript",
     "why-typescript: 7.0.2 still fails npm install with ERESOLVE because the ts lint parser 8.72 declares a peer range of typescript <6.1.0, and its Go-built tsgo binaries trip the Grype source scan; re-tested 2026-10-20",
     "@types/node",
-    "why-types-node: its major must match the Node runtime major in .nvmrc (26); a higher major only weakens type checking (tsc accepts newer-Node-only APIs that crash at runtime); bump together with the runtime",
-    "audit-ci",
-    "why-audit-ci: hold at 7.x. audit-ci 8.0.0 makes the CLI config-file only, and the mojaloop/build orb's Vulnerability check runs `npm run audit:check -- -o json`, which v8 rejects; lift when the orb drops the -o flag"
+    "why-types-node: its major must match the Node runtime major in .nvmrc (26); a higher major only weakens type checking (tsc accepts newer-Node-only APIs that crash at runtime); bump together with the runtime"
   ]
 }

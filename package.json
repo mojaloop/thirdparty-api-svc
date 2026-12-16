@@ -88,7 +88,7 @@
     "@types/rc": "^1.2.4",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",
-    "audit-ci": "^7.1.1",
+    "audit-ci": "^8.0.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-import-resolver-typescript": "^4.4.6",
@@ -127,7 +127,7 @@
   },
   "overrides": {
     "form-data": "4.0.7",
-    "cross-spawn": "7.1.2",
+    "cross-spawn@7": "7.1.2",
     "qs": "6.17.2",
     "glob@10": "10.5.0",
     "glob@13": "13.0.7",
