@@ -11,6 +11,8 @@
     "@mojaloop/central-services-stream",
     "why-central-services-stream: hold the process-exit releases from mojaloop/project#4605 until this service adopts Util.startingProcess, tracked as step 4 of mojaloop/project#4604 (this service is not on that list yet). Stay on the latest 11.x: 12 drops its Kafka exit hooks, so a Kafka failure would no longer end the process.",
     "@mojaloop/central-services-logger",
-    "why-central-services-logger: hold the process-exit releases from mojaloop/project#4605 until this service adopts Util.startingProcess, tracked as step 4 of mojaloop/project#4604 (this service is not on that list yet). Keep the installed copy (peer range unchanged) on the latest 11.x: 12 lets uncaught exceptions end the process."
+    "why-central-services-logger: hold the process-exit releases from mojaloop/project#4605 until this service adopts Util.startingProcess, tracked as step 4 of mojaloop/project#4604 (this service is not on that list yet). Keep the installed copy (peer range unchanged) on the latest 11.x: 12 lets uncaught exceptions end the process.",
+    "audit-ci",
+    "why-audit-ci: hold at 7.x. audit-ci 8.0.0 makes the CLI config-file only, and the mojaloop/build orb's Vulnerability check runs `npm run audit:check -- -o json`, which v8 rejects; lift when the orb drops the -o flag"
   ]
 }

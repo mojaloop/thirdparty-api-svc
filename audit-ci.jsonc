@@ -4,11 +4,10 @@
   // Only use one of ["low": true, "moderate": true, "high": true, "critical": true]
   "moderate": true,
   "allowlist": [ // NOTE: Please add as much information as possible to any items added to the allowList
-    // minimatch 7.4.9, 9.0.9 and 10.2.6 (moderate). GHSA-g3hv (>=7.0.0 <11.0.1) and GHSA-c859 (>=7.4.0 <=11.0.7) are
-    // fixed only in minimatch 11 (11.0.1 / 11.0.8); 7.4.9, 9.0.9 and 10.2.6 are the last releases of their majors, so no
-    // patched version exists in the consumers' range. Consumers: depcheck 1.4.7 (latest) requests ^7.4.6 - listed in
-    // dependencies so it ships in the image, but no service code loads it; glob 10.5.0 (jest-cucumber 4.5.0,
-    // test-exclude 7.0.2) requests ^9.0.4 and glob 13.0.7 (jest 30.5) / test-exclude 7.0.2 request ^10.2.2 - dev only.
+    // minimatch 9.0.9 and 10.2.6 (moderate, dev only). GHSA-g3hv (>=7.0.0 <11.0.1) and GHSA-c859 (>=7.4.0 <=11.0.7) are
+    // fixed only in minimatch 11 (11.0.1 / 11.0.8); 9.0.9 and 10.2.6 are the last releases of their majors, so no patched
+    // version exists in the consumers' range. Consumers: glob 10.5.0 (jest-cucumber 4.5.0, test-exclude 7.0.2) requests
+    // ^9.0.4; glob 13.0.7 (jest 30.5) and test-exclude 7.0.2 (via babel-plugin-istanbul, jest coverage) request ^10.2.2.
     "GHSA-g3hv-75wg-m249",
     "GHSA-c859-jr93-m5j4",
     // glob 10.5.0 (dev only): GHSA-3g3m affects glob >=9.0.0 <13.0.7 and is fixed only in 13.0.7; 10.5.0 is the last
