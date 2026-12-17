@@ -33,6 +33,7 @@ import { Server, ServerRoute } from '@hapi/hapi'
 
 import ErrorHandling from '@mojaloop/central-services-error-handling'
 import { Util } from '@mojaloop/central-services-shared'
+import Config from '../../shared/config'
 import Good from './good'
 import OpenAPI from './openAPI'
 
@@ -47,7 +48,17 @@ async function register(server: Server): Promise<Server> {
     Blip,
     ErrorHandling,
     Util.Hapi.HapiEventPlugin,
-    Util.Hapi.FSPIOPHeaderValidation
+    {
+      plugin: Util.Hapi.FSPIOPHeaderValidation.plugin,
+      options: {
+        // where the plugin looks up an FSPIOP-Proxy caller; without it, FSPIOP-Proxy is refused
+        proxies: {
+          switchUrl: Config.ENDPOINT_SERVICE_URL,
+          hubName: Config.HUB_PARTICIPANT.NAME,
+          cacheConfig: Config.ENDPOINT_CACHE_CONFIG
+        }
+      }
+    }
   ]
 
   await server.register(plugins)

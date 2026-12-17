@@ -32,6 +32,7 @@ type StartStop = () => Promise<void>
 
 const mockStartingProcess = jest.fn()
 const mockStopCache = jest.fn()
+const mockStopParticipantsCache = jest.fn()
 jest.mock('@mojaloop/central-services-shared', () => {
   const actual = jest.requireActual('@mojaloop/central-services-shared')
   return {
@@ -42,6 +43,10 @@ jest.mock('@mojaloop/central-services-shared', () => {
       Endpoints: {
         ...actual.Util.Endpoints,
         stopCache: (...args: unknown[]) => mockStopCache(...args)
+      },
+      Participants: {
+        ...actual.Util.Participants,
+        stopCache: (...args: unknown[]) => mockStopParticipantsCache(...args)
       }
     }
   }
@@ -75,6 +80,7 @@ describe('cli', (): void => {
   beforeEach((): void => {
     mockStartingProcess.mockReset().mockResolvedValue(undefined)
     mockStopCache.mockReset().mockResolvedValue(undefined)
+    mockStopParticipantsCache.mockReset().mockResolvedValue(undefined)
   })
 
   it.each(['all', 'api'])('`%s` starts the api server through Util.startingProcess', async (command): Promise<void> => {
@@ -101,14 +107,17 @@ describe('cli', (): void => {
     )
   })
 
-  it('stopApiServer stops the server, then the endpoint cache, and is safe to call again', async (): Promise<void> => {
+  it('stopApiServer stops the server, then the caches, and is safe to call again', async (): Promise<void> => {
     const { cli, mockServer } = await loadCli('all')
     const order: string[] = []
     mockServer.stop.mockImplementation(async () => {
       order.push('server')
     })
     mockStopCache.mockImplementation(async () => {
-      order.push('cache')
+      order.push('endpoints cache')
+    })
+    mockStopParticipantsCache.mockImplementation(async () => {
+      order.push('participants cache')
     })
 
     await cli.startApiServer()
@@ -116,15 +125,33 @@ describe('cli', (): void => {
 
     expect(mockServer.stop).toHaveBeenCalledTimes(1)
     expect(mockServer.stop).toHaveBeenCalledWith({ timeout: cli.SERVER_STOP_TIMEOUT_MS })
-    expect(order).toEqual(['server', 'cache'])
+    expect(order).toEqual(['server', 'endpoints cache', 'participants cache'])
 
     await cli.stopApiServer()
 
     expect(mockServer.stop).toHaveBeenCalledTimes(1)
     expect(mockStopCache).toHaveBeenCalledTimes(2)
+    expect(mockStopParticipantsCache).toHaveBeenCalledTimes(2)
   })
 
-  it('stopApiServer after a failed start only stops the endpoint cache', async (): Promise<void> => {
+  it('stopApiServer runs every step when one fails and throws the failures together', async (): Promise<void> => {
+    const { cli, mockServer } = await loadCli('all')
+    const serverError = new Error('server stop failed')
+    const cacheError = new Error('endpoint cache stop failed')
+    mockServer.stop.mockRejectedValueOnce(serverError)
+    mockStopCache.mockRejectedValueOnce(cacheError)
+
+    await cli.startApiServer()
+    const result = cli.stopApiServer()
+
+    await expect(result).rejects.toBeInstanceOf(AggregateError)
+    await expect(result).rejects.toMatchObject({ message: 'stop failed', errors: [serverError, cacheError] })
+    expect(mockServer.stop).toHaveBeenCalledTimes(1)
+    expect(mockStopCache).toHaveBeenCalledTimes(1)
+    expect(mockStopParticipantsCache).toHaveBeenCalledTimes(1)
+  })
+
+  it('stopApiServer after a failed start only stops the caches', async (): Promise<void> => {
     const { cli, run, mockServer } = await loadCli('all')
     run.mockRejectedValueOnce(new Error('listen EADDRINUSE'))
 
@@ -133,5 +160,6 @@ describe('cli', (): void => {
 
     expect(mockServer.stop).not.toHaveBeenCalled()
     expect(mockStopCache).toHaveBeenCalledTimes(1)
+    expect(mockStopParticipantsCache).toHaveBeenCalledTimes(1)
   })
 })

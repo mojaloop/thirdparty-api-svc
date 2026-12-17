@@ -47,14 +47,27 @@ export async function startApiServer(): Promise<void> {
   apiServer = await ServiceServer.run(Config)
 }
 
-// stop what startApiServer opened, in reverse order; safe to call more than once
+// stop what startApiServer opened: the server first, then the caches. Every step runs even if an
+// earlier one fails, and the failures are thrown together. Safe to call more than once.
 export async function stopApiServer(): Promise<void> {
   const server = apiServer
   apiServer = undefined
-  if (server) {
-    await server.stop({ timeout: SERVER_STOP_TIMEOUT_MS })
+  const steps = [
+    async () => server?.stop({ timeout: SERVER_STOP_TIMEOUT_MS }),
+    // participant endpoint cache, initialised in server/start.ts
+    () => Util.Endpoints.stopCache(),
+    // participant cache, initialised by the FSPIOPHeaderValidation plugin for its proxies option
+    () => Util.Participants.stopCache()
+  ]
+  const failures: unknown[] = []
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (err) {
+      failures.push(err)
+    }
   }
-  await Util.Endpoints.stopCache()
+  if (failures.length) throw new AggregateError(failures, 'stop failed')
 }
 
 // Util.startingProcess owns the process exit: SIGINT/SIGTERM, uncaught errors and a failed start
