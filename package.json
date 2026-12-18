@@ -81,7 +81,7 @@
   },
   "homepage": "https://github.com/mojaloop/thirdparty-api-svc#readme",
   "devDependencies": {
-    "@redocly/cli": "2.94.0",
+    "@redocly/cli": "2.97.0",
     "@types/jest": "^30.0.0",
     "@types/mustache": "^4.2.6",
     "@types/node": "26.6.12",
